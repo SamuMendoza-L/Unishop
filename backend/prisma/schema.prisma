@@ -1,0 +1,184 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Usuario {
+  id        String   @id @default(uuid())
+  nombre    String
+  email     String   @unique
+  password  String
+  rol       Rol      @default(CLIENTE)
+  telefono  String?
+  creadoEn  DateTime @default(now())
+
+  tienda              Tienda?
+  pedidos             Pedido[]
+  mensajesEnviados    Mensaje[] @relation("MensajesDe")
+  mensajesRecibidos   Mensaje[] @relation("MensajesPara")
+
+  @@map("usuarios")
+}
+
+model Tienda {
+  id          String    @id @default(uuid())
+  nombre      String
+  descripcion String?
+  ubicacion   String?
+  activa      Boolean   @default(true)
+  creadoEn    DateTime  @default(now())
+
+  adminId   String    @unique
+  admin     Usuario   @relation(fields: [adminId], references: [id])
+  productos Producto[]
+  pedidos   Pedido[]
+
+  @@map("tiendas")
+}
+
+model Producto {
+  id            String       @id @default(uuid())
+  nombre        String
+  descripcion   String?
+  precio        Decimal      @db.Decimal(10, 2)
+  stock         Int          @default(0)
+  stockMinimo   Int          @default(5)
+  categoria     Categoria
+  activo        Boolean      @default(true)
+  creadoEn      DateTime     @default(now())
+  actualizadoEn DateTime     @updatedAt
+
+  tiendaId    String
+  tienda      Tienda       @relation(fields: [tiendaId], references: [id])
+  movimientos Movimiento[]
+  itemsPedido ItemPedido[]
+
+  @@map("productos")
+}
+
+model Movimiento {
+  id          String         @id @default(uuid())
+  tipo        TipoMovimiento
+  cantidad    Int
+  descripcion String?
+  creadoEn    DateTime       @default(now())
+
+  productoId String
+  producto   Producto @relation(fields: [productoId], references: [id])
+
+  @@map("movimientos")
+}
+
+model Pedido {
+  id            String        @id @default(uuid())
+  estado        EstadoPedido  @default(PENDIENTE)
+  metodoPago    MetodoPago
+  metodoEntrega MetodoEntrega
+  direccion     String?
+  fechaEntrega  DateTime?
+  notas         String?
+  total         Decimal       @db.Decimal(10, 2)
+  creadoEn      DateTime      @default(now())
+  actualizadoEn DateTime      @updatedAt
+
+  clienteId String
+  cliente   Usuario    @relation(fields: [clienteId], references: [id])
+  tiendaId  String
+  tienda    Tienda     @relation(fields: [tiendaId], references: [id])
+  items     ItemPedido[]
+
+  @@map("pedidos")
+}
+
+model ItemPedido {
+  id       String  @id @default(uuid())
+  cantidad Int
+  precio   Decimal @db.Decimal(10, 2)
+
+  pedidoId   String
+  pedido     Pedido   @relation(fields: [pedidoId], references: [id])
+  productoId String
+  producto   Producto @relation(fields: [productoId], references: [id])
+
+  @@map("items_pedido")
+}
+
+model Mensaje {
+  id        String   @id @default(uuid())
+  contenido String
+  leido     Boolean  @default(false)
+  creadoEn  DateTime @default(now())
+
+  deId   String
+  de     Usuario @relation("MensajesDe",  fields: [deId],   references: [id])
+  paraId String
+  para   Usuario @relation("MensajesPara", fields: [paraId], references: [id])
+
+  @@map("mensajes")
+}
+
+model Gasto {
+  id        String   @id @default(uuid())
+  concepto  String
+  monto     Decimal  @db.Decimal(10, 2)
+  categoria CatGasto
+  fecha     DateTime @default(now())
+  adminId   String
+
+  @@map("gastos")
+}
+
+enum Rol {
+  ADMIN
+  CLIENTE
+}
+
+enum Categoria {
+  COMIDA
+  BEBIDAS
+  ROPA
+  ACCESORIOS
+  TECNOLOGIA
+  SERVICIOS
+  OTRO
+}
+
+enum TipoMovimiento {
+  ENTRADA
+  SALIDA
+  AJUSTE
+}
+
+enum EstadoPedido {
+  PENDIENTE
+  ACEPTADO
+  PREPARANDO
+  LISTO
+  EN_CAMINO
+  ENTREGADO
+  CANCELADO
+}
+
+enum MetodoPago {
+  EFECTIVO
+  NEQUI
+  DAVIPLATA
+}
+
+enum MetodoEntrega {
+  DOMICILIO
+  PUNTO_ENCUENTRO
+  PROGRAMADO
+}
+
+enum CatGasto {
+  INSUMOS
+  MATERIALES
+  TRANSPORTE
+  SERVICIOS
+  OTRO
+}
